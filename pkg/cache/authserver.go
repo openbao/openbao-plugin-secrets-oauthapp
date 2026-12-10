@@ -51,7 +51,11 @@ type AuthServerCache struct {
 
 func (asc *AuthServerCache) Get(ctx context.Context, storage logical.Storage, keyer persistence.AuthServerKeyer) (entry *AuthServerCacheEntry, err error) {
 	err = asc.data.WithLock(keyer, func(lash *persistence.LockedAuthServerHolder) (err error) {
-		if value, found := asc.entries.Get(keyer.AuthServerKey()); found {
+		asc.mut.Lock()
+		value, found := asc.entries.Get(keyer.AuthServerKey())
+		asc.mut.Unlock()
+
+		if found {
 			entry = value.(*AuthServerCacheEntry)
 
 			for {
