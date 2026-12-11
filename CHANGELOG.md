@@ -8,6 +8,10 @@ Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+* Fix a data race in the authorization server cache that could crash the
+  plugin under concurrent load
+  ([#47](https://github.com/openbao/openbao-plugin-secrets-oauthapp/issues/47)).
+
 ## [3.4.1] - 2026-09-25
 
 * Update sdk used to 2.6.3.

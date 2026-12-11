@@ -148,3 +148,74 @@ func TestAuthServerCache(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthServerCacheConcurrentGet(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	const (
+		servers    = 8
+		goroutines = 8
+		iterations = 200
+	)
+
+	storage := &logical.InmemStorage{}
+	h := persistence.NewHolder()
+
+	client := testutil.MockClient{
+		ID:     "abc",
+		Secret: "def",
+	}
+
+	pr := provider.NewRegistry()
+	pr.MustRegister("mock", testutil.MockFactory(testutil.MockWithAuthCodeExchange(client, testutil.RandomMockAuthCodeExchange)))
+
+	for i := 0; i < servers; i++ {
+		entry := &persistence.AuthServerEntry{
+			Name: fmt.Sprintf("server-%d", i),
+
+			ClientID:        client.ID,
+			ClientSecrets:   []string{client.Secret},
+			ProviderName:    "mock",
+			ProviderVersion: provider.VersionLatest,
+		}
+
+		require.NoError(t, h.AuthServer.Manager(storage).WriteAuthServerEntry(ctx, persistence.AuthServerName(entry.Name), entry))
+	}
+
+	// The cache is smaller than the number of servers so that concurrent
+	// lookups also race with evictions.
+	asc, err := cache.NewAuthServerCache(2, pr, h.AuthServer)
+	require.NoError(t, err)
+	defer asc.Purge()
+
+	var wg sync.WaitGroup
+	errs := make(chan error, goroutines)
+	for g := 0; g < goroutines; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+
+			for i := 0; i < iterations; i++ {
+				name := fmt.Sprintf("server-%d", (g+i)%servers)
+
+				server, err := asc.Get(ctx, storage, persistence.AuthServerName(name))
+				if err != nil {
+					errs <- err
+					return
+				} else if server == nil || server.Name != name {
+					errs <- fmt.Errorf("unexpected cache entry for %s: %+v", name, server)
+					return
+				}
+
+				server.Put()
+			}
+		}(g)
+	}
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		require.NoError(t, err)
+	}
+}
