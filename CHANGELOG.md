@@ -6,11 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.4.2] - 2026-12-11
 
 * Fix a data race in the authorization server cache that could crash the
-  plugin under concurrent load
-  ([#47](https://github.com/openbao/openbao-plugin-secrets-oauthapp/issues/47)).
+  plugin under concurrent load.
 
 ## [3.4.1] - 2026-09-25
 
