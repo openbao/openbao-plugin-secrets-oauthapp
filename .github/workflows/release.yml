@@ -32,8 +32,6 @@ jobs:
         body: ${{ steps.read-changelog.outputs.changes }}
         prerelease: ${{ steps.read-changelog.outputs.status == 'prereleased' }}
         draft: ${{ steps.read-changelog.outputs.status == 'unreleased' }}
-    outputs:
-      upload-url: ${{ steps.create-release.outputs.upload_url }}
   release-assets:
     needs: create-release
     runs-on: ubuntu-latest
@@ -93,31 +91,16 @@ jobs:
       id: get-asset-information
       run: |
         archive_name="$( find ./artifacts/ -type f -not -name '*.sha256.asc' -printf '%f\n' )"
-        archive_media_type="$( file -b --mime-type "./artifacts/${archive_name}" )"
-
         checksum_name="${archive_name}.sha256.asc"
-        checksum_media_type="$( file -b --mime-type "./artifacts/${checksum_name}" )"
 
         echo "archive-name=${archive_name}" >>"$GITHUB_OUTPUT"
-        echo "archive-media-type=${archive_media_type}" >>"$GITHUB_OUTPUT"
-
         echo "checksum-name=${checksum_name}" >>"$GITHUB_OUTPUT"
-        echo "checksum-media-type=${checksum_media_type}" >>"$GITHUB_OUTPUT"
-    - name: Upload checksum asset
-      uses: actions/upload-release-asset@v1
+    - name: Upload release assets
+      uses: softprops/action-gh-release@v2
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
-        upload_url: ${{ needs.create-release.outputs.upload-url }}
-        asset_path: ./artifacts/${{ steps.get-asset-information.outputs.checksum-name }}
-        asset_name: ${{ steps.get-asset-information.outputs.checksum-name }}
-        asset_content_type: ${{ steps.get-asset-information.outputs.checksum-media-type }}
-    - name: Upload archive asset
-      uses: actions/upload-release-asset@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ needs.create-release.outputs.upload-url }}
-        asset_path: ./artifacts/${{ steps.get-asset-information.outputs.archive-name }}
-        asset_name: ${{ steps.get-asset-information.outputs.archive-name }}
-        asset_content_type: ${{ steps.get-asset-information.outputs.archive-media-type }}
+        tag_name: ${{ github.ref_name }}
+        files: |
+          ./artifacts/${{ steps.get-asset-information.outputs.checksum-name }}
+          ./artifacts/${{ steps.get-asset-information.outputs.archive-name }}
