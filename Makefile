@@ -9,7 +9,7 @@ export RM ?= rm -f
 export SHA256SUM ?= shasum -a 256
 export SHELLCHECK ?= shellcheck
 export TAR ?= tar
-export ZIP_M ?= zip -m
+export ZIP_Q ?= zip -q
 
 #
 # Variables
@@ -17,14 +17,17 @@ export ZIP_M ?= zip -m
 
 export GOFLAGS ?=
 
-PLUGIN_DIST_TARGETS ?= $(addprefix dist-bin-,darwin-amd64 darwin-arm64 windows-amd64 windows-386 linux-amd64 linux-386 linux-arm64 linux-arm freebsd-amd64 freebsd-386 freebsd-arm netbsd-amd64 netbsd-386 openbsd-amd64 openbsd-386 solaris-amd64)
+PLUGIN := secrets-oauthapp
+REGISTRY := ghcr.io/openbao
+TARGETS ?= darwin-amd64 darwin-arm64 windows-amd64 windows-386 linux-amd64 linux-386 linux-arm64 linux-arm freebsd-amd64 freebsd-386 freebsd-arm netbsd-amd64 netbsd-386 openbsd-amd64 openbsd-386 solaris-amd64
 
 #
 #
 #
 
-PLUGIN_DIST_NAME := openbao-plugin-secrets-oauthapp
-PLUGIN_DIST_VERSION ?= $(shell $(GIT) describe --tags --always --dirty)
+PLUGIN_DIST_NAME := openbao-plugin-$(PLUGIN)
+PLUGIN_DIST_TARGETS := $(addprefix dist-bin-,$(TARGETS))
+VERSION ?= $(shell $(GIT) describe --tags --always)
 
 ARTIFACTS_DIR := artifacts
 BIN_DIR := bin
@@ -70,4 +73,13 @@ $(PLUGIN_DIST_TARGETS): export GOOS = $(word 1,$(subst -, ,$*))
 $(PLUGIN_DIST_TARGETS): export GOARCH = $(word 2,$(subst -, ,$*))
 $(PLUGIN_DIST_TARGETS): export LDFLAGS += -extldflags "-static"
 $(PLUGIN_DIST_TARGETS): dist-bin-%: $(ARTIFACTS_DIR)
-	scripts/dist $(PLUGIN_DIST_NAME) $(PLUGIN_DIST_VERSION)
+	scripts/dist $(PLUGIN_DIST_NAME) $(VERSION)
+
+image: Containerfile
+	buildah manifest rm $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION) || true
+	buildah manifest create $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)
+	$(foreach target,$(TARGETS),set -x; targetsuffix=""; if [[ "$(target)" == windows-* ]]; then targetsuffix=.exe; fi; cat $< | buildah build -f - --platform $(subst -,/,$(target)) --build-arg PLUGIN=$(PLUGIN) --build-arg VERSION=$(VERSION) --build-arg TARGETSUFFIX=$$targetsuffix -t $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);)
+	$(foreach target,$(TARGETS),buildah manifest add $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION) $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);)
+
+push: image
+	buildah manifest push --all $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)

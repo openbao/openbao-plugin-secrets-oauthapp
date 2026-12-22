@@ -8,7 +8,7 @@ set -euo pipefail
 MKDIR_P="${MKDIR_P:-mkdir -p}"
 GO="${GO:-go}"
 TAR="${TAR:-tar}"
-ZIP_M="${ZIP_M:-zip -m}"
+ZIP="${ZIP:-zip}"
 SHA256SUM="${SHA256SUM:-shasum -a 256}"
 
 #
@@ -62,10 +62,10 @@ echo "dist: GOFLAGS=$( $GO env GOFLAGS )"
 
   case "${archive_ext}" in
   .tar.xz)
-    ( set -x; $TAR -cJ --remove-files -f "${archive}" "${bin}" )
+    ( set -x; $TAR -cJ -f "${archive}" "${bin}" )
     ;;
   .zip)
-    ( set -x; $ZIP_M -q "${archive}" "${bin}" )
+    ( set -x; $ZIP_Q "${archive}" "${bin}" )
     ;;
   esac
 
