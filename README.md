@@ -4,7 +4,7 @@ This is a standalone backend plugin for use with either
 [OpenBao](https://github.com/openbao/openbao) or
 [HashiCorp Vault](https://github.com/hashicorp/vault).
 It was originally written by
-[puppetlabs](https://github.com/puppetlabs/vault-plugin-secrets-oauthap)
+[puppetlabs](https://github.com/puppetlabs/vault-plugin-secrets-oauthapp)
 but is now maintined through the OpenBao project.
 
 This plugin provides a secure wrapper around OAuth 2 authorization code, refresh
