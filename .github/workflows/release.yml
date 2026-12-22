@@ -5,6 +5,7 @@ on:
       - 'v*.*.*'
 permissions:
   contents: write
+  packages: write
 jobs:
   create-release:
     runs-on: ubuntu-latest
@@ -40,6 +41,8 @@ jobs:
         include:
         - os: darwin
           arch: amd64
+        - os: darwin
+          arch: arm64
         - os: windows
           arch: amd64
         - os: windows
@@ -90,11 +93,14 @@ jobs:
     - name: Get asset information
       id: get-asset-information
       run: |
-        archive_name="$( find ./artifacts/ -type f -not -name '*.sha256.asc' -printf '%f\n' )"
+        archive_name="$( find artifacts/ \( -name '*.zip' -o -name '*.tar*' \) -print -quit )"
         checksum_name="${archive_name}.sha256.asc"
+        plugin_name="$( find artifacts -type f ! -name '*.zip' ! -name '*.tar*' ! -name '*.asc' -print -quit )"
 
+        set -x
         echo "archive-name=${archive_name}" >>"$GITHUB_OUTPUT"
         echo "checksum-name=${checksum_name}" >>"$GITHUB_OUTPUT"
+        echo "plugin-name=${plugin_name}" >>"$GITHUB_OUTPUT"
     - name: Upload release assets
       uses: softprops/action-gh-release@v2
       env:
@@ -102,5 +108,35 @@ jobs:
       with:
         tag_name: ${{ github.ref_name }}
         files: |
-          ./artifacts/${{ steps.get-asset-information.outputs.checksum-name }}
-          ./artifacts/${{ steps.get-asset-information.outputs.archive-name }}
+          ${{ steps.get-asset-information.outputs.checksum-name }}
+          ${{ steps.get-asset-information.outputs.archive-name }}
+    - name: Save plugin binary
+      uses: actions/upload-artifact@v4
+      with:
+        name: plugin-${{ matrix.os }}-${{ matrix.arch }}
+        path: ${{ steps.get-asset-information.outputs.plugin-name }}
+        if-no-files-found: error
+  push-oci-image:
+    needs: release-assets
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - name: Download plugin binaries
+      uses: actions/download-artifact@v4
+      with:
+        pattern: plugin-*
+        path: artifacts
+        merge-multiple: true
+    - name: Install Buildah
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes buildah
+    - name: Log in to GitHub Container Registry
+      env:
+        GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        printf '%s' "$GHCR_TOKEN" | buildah login --username "${GITHUB_ACTOR}" --password-stdin ghcr.io
+    - name: Set registry
+      run: echo "REGISTRY=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+    - name: Push OCI image
+      run: make push
