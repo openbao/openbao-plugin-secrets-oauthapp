@@ -33,6 +33,30 @@ ARTIFACTS_DIR := artifacts
 BIN_DIR := bin
 
 #
+# Functions
+#
+
+define set_vars
+  _arch := $(lastword $(subst -, ,$(1)))
+  variant :=
+  GOARM :=
+  ifeq ($$(_arch),amd64)
+    variant := /v1
+    # GOAMD64 defaults to v1
+  else ifeq ($$(_arch),arm64)
+    variant := /v8
+    # GOARM64 defaults to v8.0
+  else ifeq ($$(_arch),arm)
+    variant := /6
+    GOARM := 6
+  endif
+  targetsuffix :=
+  ifeq ($(firstword $(subst -, ,$(1))),windows)
+    targetsuffix := .exe
+  endif
+endef
+
+#
 # Targets
 #
 
@@ -73,7 +97,8 @@ $(PLUGIN_DIST_TARGETS): export GOOS = $(word 1,$(subst -, ,$*))
 $(PLUGIN_DIST_TARGETS): export GOARCH = $(word 2,$(subst -, ,$*))
 $(PLUGIN_DIST_TARGETS): export LDFLAGS += -extldflags "-static"
 $(PLUGIN_DIST_TARGETS): dist-bin-%: $(ARTIFACTS_DIR)
-	scripts/dist $(PLUGIN_DIST_NAME) $(VERSION)
+	$(eval $(call set_vars,$*))
+	GOARM=$(GOARM) scripts/dist $(PLUGIN_DIST_NAME) $(VERSION)
 
 .PHONY: image
 image: Containerfile
@@ -81,7 +106,7 @@ image: Containerfile
 	buildah manifest create $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)
 	# Need to use envsubst for $(PLUGIN) or the entry point doesn't
 	# get substituted
-	${foreach target,$(TARGETS),set -x; targetsuffix=""; case $(target) in windows*) targetsuffix=.exe;; esac; variant=""; case $(target) in *arm64) variant="/v8";; *arm) variant="/6";; *amd64) variant="/v1";; esac; cat $< | PLUGIN=$(PLUGIN) envsubst '$$PLUGIN' | buildah build -f - --platform $(subst -,/,$(target))$$variant --build-arg VERSION=$(VERSION) --build-arg TARGETSUFFIX=$$targetsuffix -t $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);}
+	set -x; ${foreach target,$(TARGETS),$(eval $(call set_vars,$(target))) cat $< | PLUGIN=$(PLUGIN) envsubst '$$PLUGIN' | buildah build -f - --platform $(subst -,/,$(target))$(variant) --build-arg VERSION=$(VERSION) --build-arg TARGETSUFFIX=$(targetsuffix) -t $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);}
 	$(foreach target,$(TARGETS),buildah manifest add $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION) $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);)
 
 .PHONY: push
