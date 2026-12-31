@@ -6,7 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic
 Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [3.4.3] - 2026-1211
+## [3.4.4] - 2026-12-31
+
+* Include variants in released containers.
+* Fix bug preventing tarballs from being released for some architectures.
+
+## [3.4.3] - 2026-12-22
 
 * Add releasing of containers with the plugin to a ghcr.io/openbao package.
 * Update dependencies.

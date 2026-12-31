@@ -75,13 +75,15 @@ $(PLUGIN_DIST_TARGETS): export LDFLAGS += -extldflags "-static"
 $(PLUGIN_DIST_TARGETS): dist-bin-%: $(ARTIFACTS_DIR)
 	scripts/dist $(PLUGIN_DIST_NAME) $(VERSION)
 
+.PHONY: image
 image: Containerfile
 	buildah manifest rm $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION) || true
 	buildah manifest create $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)
 	# Need to use envsubst for $(PLUGIN) or the entry point doesn't
 	# get substituted
-	${foreach target,$(TARGETS),set -x; targetsuffix=""; case $(target) in windows*) targetsuffix=.exe;; esac; cat $< | PLUGIN=$(PLUGIN) envsubst '$$PLUGIN' | buildah build -f - --platform $(subst -,/,$(target)) --build-arg VERSION=$(VERSION) --build-arg TARGETSUFFIX=$$targetsuffix -t $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);}
+	${foreach target,$(TARGETS),set -x; targetsuffix=""; case $(target) in windows*) targetsuffix=.exe;; esac; variant=""; case $(target) in *arm64) variant="/v8";; *arm) variant="/6";; *amd64) variant="/v1";; esac; cat $< | PLUGIN=$(PLUGIN) envsubst '$$PLUGIN' | buildah build -f - --platform $(subst -,/,$(target))$$variant --build-arg VERSION=$(VERSION) --build-arg TARGETSUFFIX=$$targetsuffix -t $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);}
 	$(foreach target,$(TARGETS),buildah manifest add $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION) $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)_$(target);)
 
+.PHONY: push
 push: image
 	buildah manifest push --all $(REGISTRY)/$(PLUGIN_DIST_NAME):$(VERSION)

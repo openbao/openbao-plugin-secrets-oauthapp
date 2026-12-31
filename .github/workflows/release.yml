@@ -93,7 +93,7 @@ jobs:
     - name: Get asset information
       id: get-asset-information
       run: |
-        archive_name="$( find artifacts/ \( -name '*.zip' -o -name '*.tar*' \) -print -quit )"
+        archive_name="$( find artifacts \( -name '*.zip' -o -name '*.tar*' \) ! -name '*.asc' -print -quit )"
         checksum_name="${archive_name}.sha256.asc"
         plugin_name="$( find artifacts -type f ! -name '*.zip' ! -name '*.tar*' ! -name '*.asc' -print -quit )"
 
